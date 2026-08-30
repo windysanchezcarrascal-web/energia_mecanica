@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Explorador de la Energía Mecánica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B2545; --bg-deep:#081b38; --panel:#123262; --panel-2:#163a72;
+    --grid:rgba(142,202,230,0.14);
+    --ink:#EAF2FA; --muted:#93AFCE;
+    --amber:#FFB703;
+    --kinetic:#52B788; --kinetic-dim:rgba(82,183,136,0.18);
+    --potential:#4C86C6; --potential-dim:rgba(76,134,198,0.18);
+    --elastic:#B073D6; --elastic-dim:rgba(176,115,214,0.18);
+    --neutral:#9FB7D1; --neutral-dim:rgba(159,183,209,0.14);
+    --line:rgba(234,242,250,0.16);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0/40px 40px,
+      radial-gradient(ellipse at top, var(--panel) 0%, var(--bg) 55%, var(--bg-deep) 100%);
+    color:var(--ink); font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh; padding:28px 18px 60px;
+  }
+  .wrap{max-width:1020px;margin:0 auto;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace; letter-spacing:0.18em; text-transform:uppercase;
+    font-size:12px; color:var(--amber); border:1px solid rgba(255,183,3,0.4);
+    display:inline-block; padding:4px 10px; border-radius:2px;
+  }
+  h1{ font-family:'IBM Plex Mono', monospace; font-size:clamp(26px,4.6vw,42px); font-weight:700; margin:14px 0 6px; letter-spacing:-0.01em; }
+  .sub{color:var(--muted); font-size:16px; max-width:700px; line-height:1.5; margin:0 0 22px;}
+
+  /* progress dots */
+  .dots{display:flex;gap:7px;margin-bottom:18px;flex-wrap:wrap;}
+  .dot{
+    width:30px;height:6px;border-radius:4px;background:var(--line);cursor:pointer;
+    transition:all .15s ease;border:none;
+  }
+  .dot.active{background:var(--amber);}
+  .dot:hover{background:var(--neutral);}
+
+  .card{ background:linear-gradient(180deg, var(--panel-2), var(--panel)); border:1px solid var(--line); border-radius:12px; padding:24px; }
+
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:6px;}
+  .scene-tag{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:var(--amber);border:1px solid rgba(255,183,3,0.4);border-radius:20px;padding:3px 12px;}
+  .page-counter{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+
+  .scene-title{font-family:'IBM Plex Mono',monospace;font-size:clamp(19px,3vw,25px);font-weight:700;margin:8px 0 10px;}
+  .scene-desc{font-size:15px;line-height:1.65;color:var(--ink);max-width:760px;margin:0 0 16px;}
+
+  .layout{display:grid;grid-template-columns:1fr 260px;gap:20px;}
+  @media (max-width:760px){.layout{grid-template-columns:1fr;}}
+
+  svg.scene-svg{width:100%;height:auto;display:block;background:rgba(255,255,255,0.02);border-radius:8px;border:1px solid var(--line);}
+
+  .meters{display:flex;flex-direction:column;gap:12px;}
+  .meter{background:rgba(255,255,255,0.03);border:1px solid var(--line);border-radius:8px;padding:10px 12px;}
+  .meter-label{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:12px;margin-bottom:6px;}
+  .meter-track{height:12px;border-radius:6px;background:var(--neutral-dim);overflow:hidden;}
+  .meter-fill{height:100%;border-radius:6px;transition:width .25s ease;}
+  .meter.ec .meter-label{color:var(--kinetic);}
+  .meter.ep .meter-label{color:var(--potential);}
+  .meter.ee .meter-label{color:var(--elastic);}
+  .meter.em{border-color:var(--amber);}
+  .meter.em .meter-label{color:var(--amber);}
+
+  .slider-block{margin-top:6px;}
+  .slider-block label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;}
+  input[type=range]{ width:100%; -webkit-appearance:none; height:6px; border-radius:4px; background:var(--line); margin:10px 0 4px; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:18px;height:18px;border-radius:50%; background:var(--amber); border:3px solid var(--bg-deep); cursor:pointer; box-shadow:0 0 0 2px var(--amber); }
+  input[type=range]::-moz-range-thumb{ width:18px;height:18px;border-radius:50%; background:var(--amber);border:3px solid var(--bg-deep);cursor:pointer; }
+
+  .explain-box{margin-top:16px;padding:13px 16px;border-left:3px solid var(--amber);background:rgba(255,255,255,0.03);border-radius:4px;font-size:14.5px;line-height:1.6;}
+
+  .nav-row{display:flex;justify-content:space-between;align-items:center;margin-top:20px;}
+  .nav-btn{
+    font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:0.04em;text-transform:uppercase;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:8px;
+    padding:10px 18px;cursor:pointer;transition:all .15s ease;
+  }
+  .nav-btn:hover{border-color:var(--amber);color:var(--amber);}
+  .nav-btn:disabled{opacity:0.3;cursor:not-allowed;}
+
+  .legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+  .legend-swatch{width:14px;height:14px;border-radius:4px;}
+  .footer-note{margin-top:16px;font-size:13px;color:var(--muted);line-height:1.6;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="eyebrow">Física · Grado décimo · I.E. Cornejo</span>
+  <h1>Explorador de la Energía Mecánica</h1>
+  <p class="sub">Recorre estas situaciones cotidianas y observa, en cada una, qué tipo o tipos de energía mecánica están presentes: cinética, potencial gravitatoria y potencial elástica.</p>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="card">
+    <div class="card-top">
+      <span class="scene-tag" id="sceneTag"></span>
+      <span class="page-counter" id="pageCounter"></span>
+    </div>
+    <div class="scene-title" id="sceneTitle"></div>
+    <p class="scene-desc" id="sceneDesc"></p>
+
+    <div class="layout">
+      <div>
+        <svg class="scene-svg" id="scene" viewBox="0 0 560 260"></svg>
+        <div class="slider-block" id="sliderBlock" style="display:none;">
+          <label id="sliderLabel">Progreso</label>
+          <input type="range" id="progressSlider" min="0" max="100" value="0" step="1">
+        </div>
+        <div class="explain-box" id="explainBox"></div>
+      </div>
+      <div class="meters">
+        <div class="meter ec"><div class="meter-label"><span>Energía cinética</span><span id="ecVal">—</span></div><div class="meter-track"><div class="meter-fill" id="ecFill" style="background:var(--kinetic);width:0%;"></div></div></div>
+        <div class="meter ep"><div class="meter-label"><span>Energía potencial</span><span id="epVal">—</span></div><div class="meter-track"><div class="meter-fill" id="epFill" style="background:var(--potential);width:0%;"></div></div></div>
+        <div class="meter ee"><div class="meter-label"><span>Energía elástica</span><span id="eeVal">—</span></div><div class="meter-track"><div class="meter-fill" id="eeFill" style="background:var(--elastic);width:0%;"></div></div></div>
+        <div class="meter em"><div class="meter-label"><span>Energía mecánica total</span><span id="emVal">—</span></div><div class="meter-track"><div class="meter-fill" id="emFill" style="background:var(--amber);width:0%;"></div></div></div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="nav-btn" id="prevBtn">← Anterior</button>
+      <button class="nav-btn" id="nextBtn">Siguiente →</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="legend-swatch" style="background:var(--kinetic);"></span> Cinética (movimiento)</div>
+    <div class="legend-item"><span class="legend-swatch" style="background:var(--potential);"></span> Potencial (altura)</div>
+    <div class="legend-item"><span class="legend-swatch" style="background:var(--elastic);"></span> Elástica (deformación)</div>
+    <div class="legend-item"><span class="legend-swatch" style="background:var(--amber);"></span> Mecánica total</div>
+  </div>
+  <p class="footer-note">Herramienta de apoyo — Guía didáctica "La energía mecánica en la vida cotidiana" · I.E. Cornejo</p>
+</div>
+
+<script>
+function groundSVG(){
+  return `<line x1="20" y1="230" x2="540" y2="230" stroke="rgba(234,242,250,0.3)" stroke-width="2"/>`;
+}
+function arrow(x1,y1,x2,y2,color,width){
+  width=width||2.5;
+  const ang=Math.atan2(y2-y1,x2-x1); const hl=9;
+  const hx1=x2-hl*Math.cos(ang-Math.PI/7), hy1=y2-hl*Math.sin(ang-Math.PI/7);
+  const hx2=x2-hl*Math.cos(ang+Math.PI/7), hy2=y2-hl*Math.sin(ang+Math.PI/7);
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/><polygon points="${x2},${y2} ${hx1},${hy1} ${hx2},${hy2}" fill="${color}"/>`;
+}
+function box(cx,cy,size,color){
+  return `<rect x="${cx-size/2}" y="${cy-size/2}" width="${size}" height="${size}" rx="5" fill="#163a72" stroke="${color}" stroke-width="2.5"/>`;
+}
+function speedLines(cx,cy,len,color){
+  let s='';
+  for(let i=0;i<3;i++){ s+=`<line x1="${cx-len-i*8}" y1="${cy-8+i*8}" x2="${cx-8-i*8}" y2="${cy-8+i*8}" stroke="${color}" stroke-width="2" opacity="${0.7-i*0.2}"/>`; }
+  return s;
+}
+
+const scenes = [
+  {
+    tag:'Situación 1 · Solo energía cinética',
+    title:'Un carro en una autopista recta y plana',
+    desc:'El carro se mueve a velocidad constante sobre una vía completamente plana. No cambia de altura y no hay ningún objeto elástico deformado: lo único presente es el movimiento.',
+    type:'static',
+    values:{ec:1, ep:0, ee:0},
+    explain:'Solo hay energía cinética, porque el carro se está moviendo. No hay energía potencial porque su altura no cambia, y no hay energía elástica porque no interviene ningún objeto elástico deformado.',
+    draw:()=>`${groundSVG()}
+      ${speedLines(230,190,60,'#52B788')}
+      <rect x="230" y="170" width="100" height="40" rx="8" fill="#163a72" stroke="#52B788" stroke-width="2.5"/>
+      <rect x="245" y="150" width="55" height="25" rx="6" fill="#163a72" stroke="#52B788" stroke-width="2"/>
+      <circle cx="250" cy="212" r="10" fill="#0B2545" stroke="#93AFCE"/>
+      <circle cx="310" cy="212" r="10" fill="#0B2545" stroke="#93AFCE"/>`
+  },
+  {
+    tag:'Situación 2 · Solo energía potencial',
+    title:'Una manzana colgando de la rama de un árbol',
+    desc:'La manzana está quieta, sostenida por la rama, a cierta altura sobre el suelo. No se mueve y no está deformando ningún objeto elástico: su única energía se debe a la posición en la que se encuentra.',
+    type:'static',
+    values:{ec:0, ep:1, ee:0},
+    explain:'Solo hay energía potencial gravitatoria, porque la manzana está en altura respecto al piso. No tiene energía cinética porque está quieta, y no tiene energía elástica porque no hay deformación de por medio.',
+    draw:()=>`${groundSVG()}
+      <line x1="280" y1="230" x2="280" y2="80" stroke="#6b4a2f" stroke-width="10"/>
+      <line x1="280" y1="110" x2="360" y2="70" stroke="#6b4a2f" stroke-width="7"/>
+      <circle cx="350" cy="100" r="16" fill="#E76F51" stroke="#4C86C6" stroke-width="2.5"/>
+      <line x1="350" y1="84" x2="353" y2="70" stroke="#6b4a2f" stroke-width="2"/>
+      <line x1="350" y1="184" x2="350" y2="100" stroke="rgba(76,134,198,0.4)" stroke-width="1.5" stroke-dasharray="4,4"/>
+      <text x="360" y="150" fill="#4C86C6" font-family="IBM Plex Mono, monospace" font-size="11">altura</text>`
+  },
+  {
+    tag:'Situación 3 · Solo energía elástica',
+    title:'Una resortera (honda) estirada, lista para disparar',
+    desc:'Alguien ha estirado la banda elástica de la resortera hacia atrás, pero aún no la ha soltado. La piedra todavía no se mueve y no ha cambiado su altura: toda la energía está guardada en la deformación de la banda.',
+    type:'static',
+    values:{ec:0, ep:0, ee:1},
+    explain:'Solo hay energía potencial elástica, almacenada en la banda estirada. La piedra no se mueve todavía (no hay cinética) y no ha subido ni bajado (no hay potencial).',
+    draw:()=>`${groundSVG()}
+      <line x1="260" y1="230" x2="260" y2="100" stroke="#8a5a2f" stroke-width="8"/>
+      <line x1="260" y1="110" x2="260" y2="150" stroke="#8a5a2f" stroke-width="8"/>
+      <line x1="260" y1="110" x2="150" y2="170" stroke="#B073D6" stroke-width="4"/>
+      <line x1="260" y1="150" x2="150" y2="170" stroke="#B073D6" stroke-width="4"/>
+      <circle cx="150" cy="170" r="12" fill="#163a72" stroke="#B073D6" stroke-width="2.5"/>
+      <text x="150" y="200" fill="#B073D6" font-family="IBM Plex Mono, monospace" font-size="11" text-anchor="middle">banda estirada</text>`
+  },
+  {
+    tag:'Situación 4 · Combinación (dinámica)',
+    title:'Un columpio en movimiento',
+    desc:'Mueve el control para ver el columpio en distintos puntos de su recorrido. En los extremos, sube y se detiene un instante; en el punto más bajo, alcanza su mayor velocidad.',
+    type:'dynamic',
+    sliderLabel:'Posición en el recorrido (0 = extremo, 50 = centro, 100 = extremo opuesto)',
+    computeFromProgress:(prog)=>{
+      // prog 0-100, center at 50 is lowest point (max Ec), extremes (0,100) are highest (max Ep)
+      const distFromCenter = Math.abs(prog-50)/50; // 0 at center, 1 at extremes
+      const ep = distFromCenter; // potential highest at extremes
+      const ec = 1-distFromCenter; // kinetic highest at center
+      return {ec, ep, ee:0};
+    },
+    explainFromProgress:(prog,v)=>{
+      if(prog>45 && prog<55) return 'En el punto más bajo del recorrido, el columpio tiene su máxima energía cinética y su mínima energía potencial: casi toda su energía mecánica es de movimiento.';
+      if(prog<10 || prog>90) return 'Cerca del extremo, el columpio se detiene un instante: casi toda su energía es potencial gravitatoria, y la energía cinética es casi nula.';
+      return 'En un punto intermedio del recorrido, el columpio tiene tanto energía cinética como energía potencial al mismo tiempo: se está moviendo y también está en altura.';
+    },
+    draw:(prog)=>{
+      const distFromCenter=Math.abs(prog-50)/50;
+      const angle = (prog-50)/50 * 55 * Math.PI/180; // -55 to 55 deg
+      const pivotX=280, pivotY=50, ropeLen=140;
+      const bobX = pivotX + Math.sin(angle)*ropeLen;
+      const bobY = pivotY + Math.cos(angle)*ropeLen;
+      return `${groundSVG()}
+        <line x1="200" y1="50" x2="360" y2="50" stroke="#6b4a2f" stroke-width="6"/>
+        <line x1="200" y1="50" x2="200" y2="230" stroke="#6b4a2f" stroke-width="8"/>
+        <line x1="360" y1="50" x2="360" y2="230" stroke="#6b4a2f" stroke-width="8"/>
+        <line x1="${pivotX}" y1="${pivotY}" x2="${bobX}" y2="${bobY}" stroke="#93AFCE" stroke-width="2"/>
+        <circle cx="${bobX}" cy="${bobY}" r="16" fill="#163a72" stroke="${distFromCenter<0.3?'#52B788':'#4C86C6'}" stroke-width="3"/>
+        ${distFromCenter<0.3?speedLines(bobX-20,bobY,25,'#52B788'):''}`;
+    }
+  },
+  {
+    tag:'Situación 5 · Combinación (dinámica)',
+    title:'Una montaña rusa en la primera bajada',
+    desc:'Mueve el control para bajar el vagón desde la cima de la primera colina hasta la parte plana. Observa cómo la energía potencial se va transformando en energía cinética a medida que desciende.',
+    type:'dynamic',
+    sliderLabel:'Posición en la bajada (0 = arriba, 100 = abajo)',
+    computeFromProgress:(prog)=>{
+      const t=prog/100;
+      return {ec:t, ep:1-t, ee:0};
+    },
+    explainFromProgress:(prog,v)=>{
+      if(prog<15) return 'En la cima, el vagón tiene su máxima energía potencial gravitatoria y su mínima energía cinética: casi no se está moviendo todavía.';
+      if(prog>85) return 'Al llegar abajo, casi toda la energía potencial se transformó en energía cinética: el vagón alcanza su mayor velocidad.';
+      return 'A mitad de la bajada, el vagón combina energía cinética y potencial: ya perdió altura, pero también ganó velocidad.';
+    },
+    draw:(prog)=>{
+      const t=prog/100;
+      const x = 60 + t*400;
+      const y = 60 + t*150;
+      return `${groundSVG()}
+        <path d="M 60 60 Q 260 60 460 210" stroke="rgba(234,242,250,0.35)" stroke-width="4" fill="none"/>
+        <circle cx="${x}" cy="${y}" r="14" fill="#163a72" stroke="${t>0.6?'#52B788':'#4C86C6'}" stroke-width="3"/>
+        ${t>0.5?speedLines(x-18,y,20,'#52B788'):''}
+        <text x="90" y="45" fill="#4C86C6" font-family="IBM Plex Mono, monospace" font-size="11">arriba: mucha Ep</text>
+        <text x="380" y="235" fill="#52B788" font-family="IBM Plex Mono, monospace" font-size="11">abajo: mucha Ec</text>`;
+    }
+  },
+  {
+    tag:'Situación 6 · Transformación (antes / después)',
+    title:'Un arco y una flecha',
+    desc:'Antes de soltar la cuerda, toda la energía está almacenada en el arco estirado. Al soltarla, esa energía elástica se transforma casi por completo en energía cinética de la flecha, que sale disparada.',
+    type:'dynamic',
+    sliderLabel:'0 = cuerda tensionada · 100 = flecha disparada',
+    computeFromProgress:(prog)=>{
+      const t=prog/100;
+      return {ec:t, ep:0, ee:1-t};
+    },
+    explainFromProgress:(prog,v)=>{
+      if(prog<15) return 'Con la cuerda tensionada y la flecha quieta, toda la energía mecánica es elástica: está guardada en el arco deformado.';
+      if(prog>85) return 'Una vez disparada, la flecha vuela a gran velocidad: toda esa energía elástica se transformó en energía cinética.';
+      return 'Justo en el momento del disparo, la energía elástica que queda en el arco se está transformando rápidamente en energía cinética de la flecha.';
+    },
+    draw:(prog)=>{
+      const t=prog/100;
+      const arrowX = 220 + t*260;
+      const bowBend = (1-t)*30;
+      return `${groundSVG()}
+        <path d="M 210 100 Q ${210-bowBend} 165 210 230" stroke="#8a5a2f" stroke-width="6" fill="none"/>
+        <line x1="210" y1="100" x2="${arrowX}" y2="165" stroke="#B073D6" stroke-width="2" stroke-dasharray="${t>0.5?'0,0':'4,4'}"/>
+        <line x1="${arrowX-30}" y1="165" x2="${arrowX+30}" y2="165" stroke="#93AFCE" stroke-width="3"/>
+        <polygon points="${arrowX+30},165 ${arrowX+18},159 ${arrowX+18},171" fill="#93AFCE"/>
+        ${t>0.4?speedLines(arrowX-10,165,25,'#52B788'):''}`;
+    }
+  },
+  {
+    tag:'Situación 7 · Combinación de las tres energías',
+    title:'Una persona saltando en una cama elástica',
+    desc:'Este es el ejemplo más completo: en distintos instantes del salto, la persona puede tener energía cinética, potencial y elástica, dependiendo de si se está moviendo, de la altura a la que está, o de si está hundiendo la superficie.',
+    type:'dynamic',
+    sliderLabel:'0 = hundiendo la superficie · 50 = subiendo · 100 = punto más alto',
+    computeFromProgress:(prog)=>{
+      if(prog<25){ // hundiendo: elastic building, some kinetic (moving down), no height
+        const t=prog/25;
+        return {ec: 1-t*0.3, ep:0, ee:t};
+      } else if(prog<60){ // launching upward: elastic releasing into kinetic, gaining height
+        const t=(prog-25)/35;
+        return {ec: 1-t*0.6, ep:t*0.5, ee: Math.max(0,1-t*1.6)};
+      } else { // rising to peak
+        const t=(prog-60)/40;
+        return {ec: 0.4*(1-t), ep: 0.5+t*0.5, ee:0};
+      }
+    },
+    explainFromProgress:(prog)=>{
+      if(prog<25) return 'Al hundir la superficie, se acumula energía elástica en la lona, mientras la persona todavía se está moviendo hacia abajo (energía cinética). Aún no ha ganado altura.';
+      if(prog<60) return 'La lona empuja a la persona hacia arriba: la energía elástica se transforma en energía cinética y, a medida que sube, también en energía potencial.';
+      return 'Cerca del punto más alto del salto, la energía cinética disminuye y casi toda la energía mecánica es potencial gravitatoria, hasta que empieza a caer de nuevo.';
+    },
+    draw:(prog)=>{
+      let cy;
+      if(prog<25) cy = 200 + (prog/25)*20;
+      else if(prog<60) cy = 220 - ((prog-25)/35)*120;
+      else cy = 100 - ((prog-60)/40)*40;
+      const squish = prog<25 ? (prog/25)*10 : 0;
+      return `${groundSVG()}
+        <ellipse cx="280" cy="225" rx="90" ry="8" fill="#163a72" stroke="#B073D6" stroke-width="2.5"/>
+        <ellipse cx="280" cy="${225-squish}" rx="${85-squish}" ry="5" fill="none" stroke="#B073D6" stroke-width="1.5" opacity="0.6"/>
+        <circle cx="280" cy="${cy}" r="15" fill="#163a72" stroke="${prog<25?'#B073D6':(prog<60?'#52B788':'#4C86C6')}" stroke-width="3"/>
+        <line x1="280" y1="${cy+15}" x2="270" y2="${cy+30}" stroke="#163a72" stroke-width="5"/>
+        <line x1="280" y1="${cy+15}" x2="290" y2="${cy+30}" stroke="#163a72" stroke-width="5"/>`;
+    }
+  },
+  {
+    tag:'Situación 8 · Sin energía mecánica',
+    title:'Un libro quieto sobre el piso',
+    desc:'El libro está completamente quieto, apoyado directamente sobre el piso (nuestro nivel de referencia), y no es un objeto elástico deformado. Es un buen ejemplo de un cuerpo sin energía mecánica en ese instante.',
+    type:'static',
+    values:{ec:0, ep:0, ee:0},
+    explain:'No hay energía cinética porque no se mueve, no hay energía potencial porque está al nivel del piso (no tiene altura respecto a la referencia), y no hay energía elástica porque no está deformado. Su energía mecánica total es cero.',
+    draw:()=>`${groundSVG()}
+      <rect x="230" y="210" width="100" height="18" rx="2" fill="#163a72" stroke="#9FB7D1" stroke-width="2.5"/>
+      <line x1="245" y1="210" x2="245" y2="228" stroke="#9FB7D1" stroke-width="1"/>
+      <line x1="260" y1="210" x2="260" y2="228" stroke="#9FB7D1" stroke-width="1"/>
+      <text x="280" y="200" fill="#9FB7D1" font-family="IBM Plex Mono, monospace" font-size="11" text-anchor="middle">en reposo, sin altura</text>`
+  },
+];
+
+let current = 0;
+
+const dotsEl = document.getElementById('dots');
+scenes.forEach((s,i)=>{
+  const d = document.createElement('button');
+  d.className = 'dot' + (i===0?' active':'');
+  d.title = s.title;
+  d.onclick = ()=>{ current=i; render(); };
+  dotsEl.appendChild(d);
+});
+
+function fmtPct(v){ return Math.round(v*100) + '%'; }
+
+function render(){
+  const s = scenes[current];
+  document.getElementById('sceneTag').textContent = s.tag;
+  document.getElementById('pageCounter').textContent = `${current+1} / ${scenes.length}`;
+  document.getElementById('sceneTitle').textContent = s.title;
+  document.getElementById('sceneDesc').textContent = s.desc;
+  document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('active', i===current));
+  document.getElementById('prevBtn').disabled = current===0;
+  document.getElementById('nextBtn').disabled = current===scenes.length-1;
+
+  const sliderBlock = document.getElementById('sliderBlock');
+  const slider = document.getElementById('progressSlider');
+
+  function paint(values, explainText, drawArg){
+    document.getElementById('ecFill').style.width = fmtPct(values.ec);
+    document.getElementById('epFill').style.width = fmtPct(values.ep);
+    document.getElementById('eeFill').style.width = fmtPct(values.ee);
+    document.getElementById('ecVal').textContent = fmtPct(values.ec);
+    document.getElementById('epVal').textContent = fmtPct(values.ep);
+    document.getElementById('eeVal').textContent = fmtPct(values.ee);
+    const em = Math.min(1, values.ec+values.ep+values.ee);
+    const emDisplay = s.type==='dynamic' ? '100%' : fmtPct(Math.min(1,values.ec+values.ep+values.ee));
+    document.getElementById('emFill').style.width = s.type==='dynamic' ? '100%' : fmtPct(Math.min(1, values.ec+values.ep+values.ee));
+    document.getElementById('emVal').textContent = emDisplay;
+    document.getElementById('explainBox').textContent = explainText;
+    document.getElementById('scene').innerHTML = s.draw(drawArg);
+  }
+
+  if(s.type==='static'){
+    sliderBlock.style.display='none';
+    paint(s.values, s.explain);
+  } else {
+    sliderBlock.style.display='block';
+    document.getElementById('sliderLabel').textContent = s.sliderLabel;
+    slider.value = 50;
+    const update = ()=>{
+      const prog = parseInt(slider.value,10);
+      const v = s.computeFromProgress(prog);
+      paint(v, s.explainFromProgress(prog,v), prog);
+    };
+    slider.oninput = update;
+    update();
+  }
+}
+
+document.getElementById('prevBtn').addEventListener('click', ()=>{ if(current>0){current--;render();} });
+document.getElementById('nextBtn').addEventListener('click', ()=>{ if(current<scenes.length-1){current++;render();} });
+
+render();
+</script>
+</body>
+</html>
